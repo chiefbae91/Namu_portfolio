@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase-admin';
+import { fetchAll } from '@/lib/supabase-fetch-all';
 import { getAuthUser, unauthorized } from '@/lib/auth';
 
 function detectLeverage(shortName: string): string {
@@ -82,14 +83,14 @@ export async function GET(req: NextRequest) {
     { data: allTxRows },
     { data: cashFlowRows },
   ] = await Promise.all([
-    supabase.from('transactions').select('id, transaction_date, ticker, account_id, quantity, price, fee')
-      .eq('user_id', user.id).ilike('type', 'buy').order('transaction_date').order('id'),
-    supabase.from('transactions').select('id, transaction_date, ticker, account_id, quantity, lot_method')
-      .eq('user_id', user.id).ilike('type', 'sell').order('transaction_date').order('id'),
-    supabase.from('transactions').select('id, transaction_date, ticker, account_id, quantity, type')
-      .eq('user_id', user.id).or('type.ilike.split,type.ilike.consolidation').order('transaction_date').order('id'),
-    supabase.from('transactions').select('account_id, type, quantity, price, fee').eq('user_id', user.id),
-    supabase.from('cash_flow').select('account_id, amount, type').eq('user_id', user.id),
+    fetchAll(() => supabase.from('transactions').select('id, transaction_date, ticker, account_id, quantity, price, fee')
+      .eq('user_id', user.id).ilike('type', 'buy').order('transaction_date').order('id')),
+    fetchAll(() => supabase.from('transactions').select('id, transaction_date, ticker, account_id, quantity, lot_method')
+      .eq('user_id', user.id).ilike('type', 'sell').order('transaction_date').order('id')),
+    fetchAll(() => supabase.from('transactions').select('id, transaction_date, ticker, account_id, quantity, type')
+      .eq('user_id', user.id).or('type.ilike.split,type.ilike.consolidation').order('transaction_date').order('id')),
+    fetchAll(() => supabase.from('transactions').select('account_id, type, quantity, price, fee').eq('user_id', user.id).order('id')),
+    fetchAll(() => supabase.from('cash_flow').select('account_id, amount, type').eq('user_id', user.id).order('id')),
   ]);
 
   // Sells with specific-lot selections need their saved buy-lot assignments

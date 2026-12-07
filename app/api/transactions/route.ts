@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase-admin';
+import { fetchAll } from '@/lib/supabase-fetch-all';
 import { getAuthUser, unauthorized } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
@@ -14,24 +15,20 @@ export async function GET(req: NextRequest) {
   // Include all accounts (hidden too) so old imported UUIDs can still resolve
   const nameMap: Record<string, string> = Object.fromEntries((accounts || []).map((a: any) => [a.id, a.name]));
 
-  let query = supabase
-    .from('transactions')
-    .select('id, account_id, ticker, type, quantity, price, fee, note, transaction_date, created_at, lot_method, subtype, dividend_id')
-    .eq('user_id', user.id)
-    .order('transaction_date', { ascending: false })
-    .order('id', { ascending: false });
+  const normalizedTicker = ticker ? ticker.trim().toUpperCase() : null;
+  const ids = accountIds ? accountIds.split(',').filter(Boolean) : [];
 
-  if (ticker) {
-    const normalizedTicker = ticker.trim().toUpperCase();
-    console.log('[Transactions] Exact Match:', normalizedTicker);
-    query = query.eq('ticker', normalizedTicker);
-  }
-  if (accountIds) {
-    const ids = accountIds.split(',').filter(Boolean);
+  const { data: txData, error } = await fetchAll(() => {
+    let query = supabase
+      .from('transactions')
+      .select('id, account_id, ticker, type, quantity, price, fee, note, transaction_date, created_at, lot_method, subtype, dividend_id')
+      .eq('user_id', user.id)
+      .order('transaction_date', { ascending: false })
+      .order('id', { ascending: false });
+    if (normalizedTicker) query = query.eq('ticker', normalizedTicker);
     if (ids.length > 0) query = query.in('account_id', ids);
-  }
-
-  const { data: txData, error } = await query;
+    return query;
+  });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Stable short names for unrecognised UUIDs: sort them, assign "Acct 1", "Acct 2", …

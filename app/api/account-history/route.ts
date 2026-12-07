@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase-admin';
+import { fetchAll } from '@/lib/supabase-fetch-all';
 import { getAuthUser, unauthorized } from '@/lib/auth';
 
 const RANGE_CONFIG: Record<string, { yfRange: string; interval: string }> = {
@@ -39,14 +40,14 @@ export async function GET(req: NextRequest) {
   if (!account) return NextResponse.json({ error: 'Account not found' }, { status: 404 });
 
   const [{ data: txData }, { data: flowData }] = await Promise.all([
-    supabase.from('transactions')
+    fetchAll(() => supabase.from('transactions')
       .select('transaction_date, type, ticker, quantity, price, fee')
       .eq('account_id', accountId)
-      .order('transaction_date').order('id'),
-    supabase.from('cash_flow')
+      .order('transaction_date').order('id')),
+    fetchAll(() => supabase.from('cash_flow')
       .select('flow_date, amount, type')
       .eq('account_id', accountId)
-      .order('flow_date'),
+      .order('flow_date').order('id')),
   ]);
 
   const txs = (txData || []).map((t: any) => ({ ...t, date: t.transaction_date, type: (t.type as string).toLowerCase() }));

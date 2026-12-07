@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase-admin';
+import { fetchAll } from '@/lib/supabase-fetch-all';
 import { getAuthUser, unauthorized } from '@/lib/auth';
 
 interface TxRow {
@@ -778,18 +779,16 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const { accountIds } = body as { accountIds?: string[] };
 
-  let query = supabase
-    .from('transactions')
-    .select('account_id, ticker, type, quantity, price, fee, transaction_date')
-    .eq('user_id', user.id)
-    .order('transaction_date', { ascending: true })
-    .limit(10000);
-
-  if (accountIds && accountIds.length > 0) {
-    query = query.in('account_id', accountIds);
-  }
-
-  const { data: raw, error } = await query;
+  const { data: raw, error } = await fetchAll(() => {
+    let query = supabase
+      .from('transactions')
+      .select('account_id, ticker, type, quantity, price, fee, transaction_date')
+      .eq('user_id', user.id)
+      .order('transaction_date', { ascending: true })
+      .order('id', { ascending: true });
+    if (accountIds && accountIds.length > 0) query = query.in('account_id', accountIds);
+    return query;
+  });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Normalise type to lowercase to handle 'Buy'/'buy'/'BUY' variants
